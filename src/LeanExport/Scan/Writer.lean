@@ -44,8 +44,7 @@ def pushDigits64 (b : ByteArray) (n : UInt64) : (fuel : Nat) → ByteArray
 
 /-- The decimal digits of `n`, most significant first, for numbers beyond `UInt64`. -/
 def pushDigitsNat (b : ByteArray) (n : Nat) : ByteArray :=
-  if n < 10 then b.push (48 + n.toUInt8)
-  else (pushDigitsNat b (n / 10)).push (48 + (n % 10).toUInt8)
+  pushLit b n.repr
 
 /-- Appends `n` in decimal. -/
 def pushNat (b : ByteArray) (n : Nat) : ByteArray :=

@@ -7,6 +7,7 @@ import all Verif.LeanExport.Proof.WriterText
 public import Verif.LeanExport.Proof.WriterJson
 import all Verif.LeanExport.Proof.WriterJson
 public meta import Lean.Meta.Tactic.Simp.Types
+import Init.Data.Nat.ToString
 import Lean.Expr
 
 /-!
@@ -82,14 +83,34 @@ theorem pushDigits64_data (b : ByteArray) :
       rw [List.append_assoc, UInt64.toNat_div]
       congr 3
 
-theorem pushDigitsNat_data (b : ByteArray) (n : Nat) :
-    (pushDigitsNat b n).data.toList = b.data.toList ++ natBytes n := by
+private theorem lit_digitChar (n : Nat) (h : n < 10) :
+    lit (String.singleton n.digitChar) = [48 + n.toUInt8] := by
+  have hd := Nat.toNat_digitChar_of_lt_ten h
+  have hsize : n.digitChar.utf8Size = 1 := by
+    rw [Char.utf8Size_eq_one_iff, UInt32.le_iff_toNat_le]
+    change n.digitChar.toNat ≤ 127
+    omega
+  rw [lit_toList, String.toList_singleton]
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil,
+    String.utf8EncodeChar_eq_singleton hsize, List.cons.injEq, and_true]
+  apply UInt8.toNat_inj.mp
+  rw [UInt32.toNat_toUInt8, UInt8.toNat_add]
+  change n.digitChar.toNat % 256 = ((48 : UInt8).toNat + n.toUInt8.toNat) % 256
+  simp [hd] <;> omega
+
+private theorem lit_repr (n : Nat) : lit n.repr = natBytes n := by
   induction n using Nat.strongRecOn with
   | _ n ih =>
-    rw [pushDigitsNat, natBytes]
+    rw [natBytes]
     split
-    · simp
-    · rw [data_push, ih _ (by omega), List.append_assoc]
+    · rename_i h
+      rw [Nat.repr_of_lt h, lit_digitChar n h]
+    · rename_i h
+      rw [Nat.repr_of_ge (by omega), lit_append, ih _ (by omega), lit_digitChar _ (by omega)]
+
+theorem pushDigitsNat_data (b : ByteArray) (n : Nat) :
+    (pushDigitsNat b n).data.toList = b.data.toList ++ natBytes n := by
+  simp [pushDigitsNat, lit_repr]
 
 @[simp] theorem pushNat_data (b : ByteArray) (n : Nat) :
     (pushNat b n).data.toList = b.data.toList ++ render (jnat n) := by
